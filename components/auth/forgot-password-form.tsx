@@ -114,51 +114,60 @@ export function ForgotPasswordForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="space-y-2">
-        <Label htmlFor="forgot-password-email">Email address</Label>
-
-        <Input
-          id="forgot-password-email"
-          name="email"
-          type="email"
-          autoComplete="email"
-          value={email}
-          onChange={(event) => {
-            setEmail(event.target.value);
-            setFormError('');
-          }}
-          placeholder="you@example.com"
-          disabled={isSubmitting}
-          className="h-11"
-          required
-        />
-
-        <p className="text-xs leading-5 text-slate-500">
-          Enter the verified email address associated with your account.
-        </p>
+    <div className="space-y-4">
+      <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-800">
+        Shared and @demo.test accounts do not support password recovery. Use{' '}
+        <span className="font-semibold">Demo@12345</span> for the seeded demo
+        accounts, or register with a real email address to test password
+        recovery.
       </div>
 
-      {formError && (
-        <p
-          role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700"
-        >
-          {formError}
-        </p>
-      )}
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="space-y-2">
+          <Label htmlFor="forgot-password-email">Email address</Label>
 
-      <Button
-        type="submit"
-        disabled={isSubmitting}
-        className="h-11 w-full bg-[#26332D] text-white hover:bg-[#34443d]"
-      >
-        {isSubmitting && (
-          <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+          <Input
+            id="forgot-password-email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(event) => {
+              setEmail(event.target.value);
+              setFormError('');
+            }}
+            placeholder="you@example.com"
+            disabled={isSubmitting}
+            className="h-11"
+            required
+          />
+
+          <p className="text-xs leading-5 text-slate-500">
+            Enter the verified email address associated with your account.
+          </p>
+        </div>
+
+        {formError && (
+          <p
+            role="alert"
+            className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700"
+          >
+            {formError}
+          </p>
         )}
 
-        {isSubmitting ? 'Sending reset link...' : 'Send reset link'}
-      </Button>
-    </form>
+        <Button
+          type="submit"
+          disabled={isSubmitting}
+          className="h-11 w-full bg-[#26332D] text-white hover:bg-[#34443d]"
+        >
+          {isSubmitting && (
+            <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+          )}
+
+          {isSubmitting ? 'Sending reset link...' : 'Send reset link'}
+        </Button>
+      </form>
+    </div>
   );
 }
