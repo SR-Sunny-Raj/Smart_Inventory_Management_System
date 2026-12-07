@@ -116,10 +116,8 @@ export function ForgotPasswordForm() {
   return (
     <div className="space-y-4">
       <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-800">
-        Shared and @demo.test accounts do not support password recovery. Use{' '}
-        <span className="font-semibold">Demo@12345</span> for the seeded demo
-        accounts, or register with a real email address to test password
-        recovery.
+        Shared and @demo.test accounts do not support password recovery.
+        Register with a real email address to test password recovery.
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
