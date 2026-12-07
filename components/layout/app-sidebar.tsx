@@ -53,8 +53,9 @@ export function AppSidebar({
 
   return (
     <aside
-      className={`sticky top-0 flex h-screen shrink-0 flex-col overflow-hidden
+      className={`sticky top-0 flex shrink-0 flex-col overflow-hidden
         bg-[#26332D] text-white transition-[width] duration-300
+        ${mobile ? 'h-dvh' : 'h-screen'}
         ${collapsed ? 'w-19' : 'w-65'}`}
     >
       {/* Brand and Sidebar Toggle */}
@@ -192,7 +193,7 @@ export function AppSidebar({
 
       {/* Footer */}
       {!collapsed && (
-        <div className="shrink-0 border-t border-white/10 px-4 py-4">
+        <div className="shrink-0 border-t border-white/10 px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           {mobile && (
             <div className="mb-4 md:hidden">
               <p className="mb-2 px-1 text-xs font-semibold uppercase tracking-wider text-gray-400">

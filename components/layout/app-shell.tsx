@@ -28,7 +28,7 @@ export function AppShell({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
-    <div className="flex min-h-screen bg-gray-50">
+    <div className="flex min-h-dvh bg-gray-50">
       {/* Desktop Sidebar */}
       <div className="hidden lg:block">
         <AppSidebar
@@ -43,7 +43,7 @@ export function AppShell({
         <SheetContent
           side="left"
           showCloseButton={false}
-          className="gap-0 border-0 bg-[#26332D] p-0 data-[side=left]:w-65 data-[side=left]:sm:max-w-65"
+          className="max-h-dvh gap-0 border-0 bg-[#26332D] p-0 data-[side=left]:h-dvh data-[side=left]:w-65 data-[side=left]:sm:max-w-65"
         >
           <SheetTitle className="sr-only">Main Navigation</SheetTitle>
 
