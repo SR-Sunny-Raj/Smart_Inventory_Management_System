@@ -4,6 +4,7 @@ import type { UserRole } from '@/app/generated/prisma/enums';
 declare module 'next-auth' {
   interface User {
     role: UserRole;
+    sessionVersion: number;
   }
 
   interface Session {
@@ -18,5 +19,6 @@ declare module 'next-auth/jwt' {
   interface JWT {
     id?: string;
     role?: UserRole;
+    sessionVersion?: number;
   }
 }

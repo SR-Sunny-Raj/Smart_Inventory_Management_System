@@ -17,3 +17,22 @@ export const loginRateLimiter = new Ratelimit({
   limiter: Ratelimit.slidingWindow(5, '15 m'),
   prefix: 'smart-inventory:login',
 });
+
+// Verification-email resend rate limiter.
+export const verificationEmailRateLimiter = new Ratelimit({
+  redis,
+  limiter: Ratelimit.slidingWindow(3, '15 m'),
+  prefix: 'smart-inventory:verification-email',
+});
+
+export const accountSecurityRateLimiter = new Ratelimit({
+  redis,
+  limiter: Ratelimit.slidingWindow(5, '15 m'),
+  prefix: 'smart-inventory:account-security',
+});
+
+export const passwordResetRateLimiter = new Ratelimit({
+  redis,
+  limiter: Ratelimit.slidingWindow(3, '15 m'),
+  prefix: 'smart-inventory:password-reset',
+});

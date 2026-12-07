@@ -1,25 +1,41 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import bcrypt from 'bcryptjs';
+import { UserRole } from '@/app/generated/prisma/enums';
+import {
+  isDemoAccountEmail,
+  normalizeAccountEmail,
+} from '@/features/auth/lib/account-email';
+import { generateEmailVerificationToken } from '@/features/auth/server/email-verification-token';
+import { sendVerificationEmail } from '@/features/auth/server/send-verification-email';
+import { getClientIp } from '@/lib/client-ip';
 import { prisma } from '@/lib/prisma';
 import { registrationRateLimiter } from '@/lib/rate-limit';
-import { getClientIp } from '@/lib/client-ip';
 
-const registerSchema = z.object({
-  name: z.string().trim().min(2).max(100),
-  email: z
-    .string()
-    .trim()
-    .email()
-    .transform((value) => value.toLowerCase()),
-  password: z.string().min(8).max(72),
-});
+const registerSchema = z
+  .object({
+    name: z.string().trim().min(2).max(100),
+    email: z.string().trim().email().transform(normalizeAccountEmail),
+    password: z.string().min(8).max(72),
+    confirmPassword: z.string().min(1),
+  })
+  .refine(({ password, confirmPassword }) => password === confirmPassword, {
+    message: 'Passwords do not match.',
+    path: ['confirmPassword'],
+  });
+
+function isUniqueConstraintError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    error.code === 'P2002'
+  );
+}
 
 export async function POST(request: Request) {
-  // Identify the client making the request.
   const clientIp = getClientIp(request);
 
-  // Check the registration rate limit.
   let rateLimit;
 
   try {
@@ -29,6 +45,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json(
       {
+        success: false,
         message:
           'Registration is temporarily unavailable. Please try again later.',
       },
@@ -36,7 +53,6 @@ export async function POST(request: Request) {
     );
   }
 
-  // Reject requests that exceed the limit.
   if (!rateLimit.success) {
     const retryAfter = Math.max(
       1,
@@ -45,6 +61,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json(
       {
+        success: false,
         message: 'Too many registration attempts. Please try again later.',
       },
       {
@@ -58,39 +75,44 @@ export async function POST(request: Request) {
     );
   }
 
+  let body: unknown;
+
   try {
-    // 1. Read and validate request body
-    let body: unknown;
+    body = await request.json();
+  } catch {
+    return NextResponse.json(
+      {
+        success: false,
+        message: 'Request body must be valid JSON.',
+      },
+      { status: 400 },
+    );
+  }
 
-    try {
-      body = await request.json();
-    } catch {
-      return NextResponse.json(
-        {
-          success: false,
-          message: 'Request body must be valid JSON.',
-        },
-        { status: 400 },
-      );
-    }
-    const parsedData = registerSchema.safeParse(body);
+  const parsedData = registerSchema.safeParse(body);
 
-    if (!parsedData.success) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: 'Invalid registration data.',
-          errors: parsedData.error.flatten().fieldErrors,
-        },
-        { status: 400 },
-      );
-    }
+  if (!parsedData.success) {
+    return NextResponse.json(
+      {
+        success: false,
+        message: 'Invalid registration data.',
+        errors: parsedData.error.flatten().fieldErrors,
+      },
+      { status: 400 },
+    );
+  }
 
-    const { name, email, password } = parsedData.data;
+  const { name, email, password } = parsedData.data;
+  const demoAccount = isDemoAccountEmail(email);
 
-    // 2. Check whether the email already exists
+  try {
     const existingUser = await prisma.user.findUnique({
-      where: { email },
+      where: {
+        email,
+      },
+      select: {
+        id: true,
+      },
     });
 
     if (existingUser) {
@@ -103,41 +125,97 @@ export async function POST(request: Request) {
       );
     }
 
-    // 3. Hash the password
     const passwordHash = await bcrypt.hash(password, 12);
+    const verificationToken = demoAccount
+      ? null
+      : generateEmailVerificationToken();
 
-    // 4. Create the user
     const user = await prisma.user.create({
       data: {
         name,
         email,
         passwordHash,
-        role: 'VIEWER',
+        role: UserRole.VIEWER,
+        isDemoAccount: demoAccount,
+        emailVerificationToken: verificationToken
+          ? {
+              create: {
+                tokenHash: verificationToken.tokenHash,
+                expiresAt: verificationToken.expiresAt,
+                createdAt: verificationToken.createdAt,
+              },
+            }
+          : undefined,
       },
       select: {
         id: true,
         name: true,
         email: true,
         role: true,
+        isDemoAccount: true,
         createdAt: true,
       },
     });
 
+    if (demoAccount) {
+      return NextResponse.json(
+        {
+          success: true,
+          requiresEmailVerification: false,
+          message: 'Demo account created. You can sign in now.',
+          user,
+        },
+        { status: 201 },
+      );
+    }
+
+    if (!verificationToken) {
+      throw new Error(
+        'A verification token was not generated for a regular account.',
+      );
+    }
+
+    try {
+      await sendVerificationEmail({
+        recipientName: user.name,
+        recipientEmail: user.email,
+        token: verificationToken.token,
+      });
+    } catch (error) {
+      await prisma.emailVerificationToken.deleteMany({
+        where: {
+          userId: user.id,
+          tokenHash: verificationToken.tokenHash,
+        },
+      });
+      console.error(
+        'Account created, but verification email delivery failed:',
+        error,
+      );
+
+      return NextResponse.json(
+        {
+          success: false,
+          accountCreated: true,
+          requiresEmailVerification: true,
+          message:
+            'Your account was created, but we could not send the verification email. Please request a new verification email.',
+        },
+        { status: 503 },
+      );
+    }
+
     return NextResponse.json(
       {
         success: true,
-        message: 'Account created successfully.',
+        requiresEmailVerification: true,
+        message: 'Account created. Check your email to verify your address.',
         user,
       },
       { status: 201 },
     );
   } catch (error) {
-    if (
-      typeof error === 'object' &&
-      error !== null &&
-      'code' in error &&
-      error.code === 'P2002'
-    ) {
+    if (isUniqueConstraintError(error)) {
       return NextResponse.json(
         {
           success: false,

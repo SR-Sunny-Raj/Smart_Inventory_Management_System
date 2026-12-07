@@ -6,14 +6,19 @@ import { prisma } from '@/lib/prisma';
 import { CredentialsSignin } from 'next-auth';
 import { loginRateLimiter } from '@/lib/rate-limit';
 import { getClientIp } from '@/lib/client-ip';
+import { normalizeAccountEmail } from '@/features/auth/lib/account-email';
 
 const loginSchema = z.object({
-  email: z.string().email(),
+  email: z.string().trim().email().transform(normalizeAccountEmail),
   password: z.string().min(1),
 });
 
 class TooManyLoginAttempts extends CredentialsSignin {
   code = 'too_many_attempts';
+}
+
+class EmailNotVerified extends CredentialsSignin {
+  code = 'email_not_verified';
 }
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
@@ -54,14 +59,19 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const { email, password } = parsedCredentials.data;
 
         const user = await prisma.user.findUnique({
-          where: { email },
+          where: {
+            email,
+          },
           select: {
             id: true,
             name: true,
             email: true,
             passwordHash: true,
             isActive: true,
+            isDemoAccount: true,
+            emailVerifiedAt: true,
             role: true,
+            sessionVersion: true,
           },
         });
         if (!user || !user.isActive || !user.passwordHash) {
@@ -74,11 +84,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           return null;
         }
 
+        if (!user.isDemoAccount && !user.emailVerifiedAt) {
+          throw new EmailNotVerified();
+        }
+
         return {
           id: user.id,
           name: user.name,
           email: user.email,
           role: user.role,
+          sessionVersion: user.sessionVersion,
         };
       },
     }),
@@ -94,6 +109,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (user) {
         token.id = user.id;
         token.role = user.role;
+        token.sessionVersion = user.sessionVersion;
 
         return token;
       }
@@ -108,18 +124,32 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           id: token.id,
         },
         select: {
+          name: true,
+          email: true,
           isActive: true,
+          isDemoAccount: true,
+          emailVerifiedAt: true,
           role: true,
+          sessionVersion: true,
         },
       });
 
       // Invalidate the JWT if the user no longer exists or is inactive.
-      if (!currentUser || !currentUser.isActive) {
+      if (
+        !currentUser ||
+        !currentUser.isActive ||
+        (!currentUser.isDemoAccount && !currentUser.emailVerifiedAt) ||
+        typeof token.sessionVersion !== 'number' ||
+        token.sessionVersion !== currentUser.sessionVersion
+      ) {
         return null;
       }
 
       // Keep the JWT role synchronized with the database.
+      token.name = currentUser.name;
+      token.email = currentUser.email;
       token.role = currentUser.role;
+      token.sessionVersion = currentUser.sessionVersion;
 
       return token;
     },

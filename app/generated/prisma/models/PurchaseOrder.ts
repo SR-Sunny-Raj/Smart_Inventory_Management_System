@@ -617,10 +617,6 @@ export type EnumPurchaseOrderStatusFieldUpdateOperationsInput = {
   set?: $Enums.PurchaseOrderStatus
 }
 
-export type NullableDateTimeFieldUpdateOperationsInput = {
-  set?: Date | string | null
-}
-
 export type PurchaseOrderCreateNestedOneWithoutItemsInput = {
   create?: Prisma.XOR<Prisma.PurchaseOrderCreateWithoutItemsInput, Prisma.PurchaseOrderUncheckedCreateWithoutItemsInput>
   connectOrCreate?: Prisma.PurchaseOrderCreateOrConnectWithoutItemsInput

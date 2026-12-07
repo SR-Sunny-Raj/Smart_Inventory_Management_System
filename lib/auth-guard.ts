@@ -33,6 +33,22 @@ export async function requirePermission(permission: Permission) {
   return session;
 }
 
+export async function authorizeAuthenticatedApiRequest() {
+  const session = await auth();
+
+  if (!session?.user) {
+    return {
+      session: null,
+      status: 401 as const,
+    };
+  }
+
+  return {
+    session,
+    status: 200 as const,
+  };
+}
+
 export async function authorizeApiRequest(permission: Permission) {
   const session = await auth();
 

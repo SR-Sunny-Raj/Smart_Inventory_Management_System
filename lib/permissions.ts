@@ -15,7 +15,8 @@ export type Permission =
   | 'purchaseOrders:manage'
   | 'reports:read'
   | 'reports:export'
-  | 'users:manage';
+  | 'users:manage'
+  | 'warehouses:manage';
 
 const rolePermissions: Record<UserRole, Permission[]> = {
   [UserRole.ADMIN]: [
@@ -34,6 +35,7 @@ const rolePermissions: Record<UserRole, Permission[]> = {
     'reports:read',
     'reports:export',
     'users:manage',
+    'warehouses:manage',
   ],
 
   [UserRole.MANAGER]: [

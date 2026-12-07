@@ -515,14 +515,6 @@ export type InventoryStockUncheckedUpdateManyWithoutProductNestedInput = {
   deleteMany?: Prisma.InventoryStockScalarWhereInput | Prisma.InventoryStockScalarWhereInput[]
 }
 
-export type IntFieldUpdateOperationsInput = {
-  set?: number
-  increment?: number
-  decrement?: number
-  multiply?: number
-  divide?: number
-}
-
 export type InventoryStockCreateNestedOneWithoutStockMovementsInput = {
   create?: Prisma.XOR<Prisma.InventoryStockCreateWithoutStockMovementsInput, Prisma.InventoryStockUncheckedCreateWithoutStockMovementsInput>
   connectOrCreate?: Prisma.InventoryStockCreateOrConnectWithoutStockMovementsInput
